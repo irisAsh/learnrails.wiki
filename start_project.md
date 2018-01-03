@@ -38,7 +38,7 @@ Rails プロジェクトを作成する。
 
 ## Git 管理の編集
 
-`.gitignore`の最下行に`/vender/bundle/*`を追加する。
+`.gitignore`の最下行に`vender/bundle`を追加する。
 
 ## プロジェクトの  初回起動
 
@@ -101,6 +101,19 @@ Postgresql から確認する。
 
     postgres=# \l
 
+## Slim の導入
+
+erubis, haml, hamlit, faml, slim とテンプレートエンジンは色々あるが、ここでは [haml](https://github.com/haml/haml) を利用することにする。
+Gemfile に以下を追加。
+
+    gem "haml-rails"
+
+Gem をインストール。
+
+    $ rbenv exec bundle install --path vendor/bundle
+
 ## 参考文献
 
-* [https://qiita.com/egopro/items/aba12261c053eecd6d19](https://qiita.com/egopro/items/aba12261c053eecd6d19)
+* [rbenv インストールから Bundler を使用した Rails のローカルインストールと起動まで](https://qiita.com/egopro/items/aba12261c053eecd6d19)
+* [Rails:SQLite をやめて PostgreSQL を使う](http://kgmx.hatenablog.com/entry/2014/04/08/085425)
+* [Haml が 5 分で分るチートシート](http://morizyun.github.io/ruby/library-template-engine-haml.html)
