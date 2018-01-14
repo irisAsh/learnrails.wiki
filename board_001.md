@@ -61,6 +61,11 @@
     learnrails_development=# \d
     learnrails_development=# \d board_threads
 
+### migrate を間違った場合
+
+migrate の内容を間違えた場合は、`bin/rake db:rollback`をすることで`bin/rails migrate`の実行前の状態に戻すことができる。  
+あるいは、`bin/rake db:migrate:reset`を実行すると DB を初期化して migrate を実行し直すことができる。
+
 ###  動作確認用データの作成
 
 データ一覧参照画面を作成した時に  表示確認のためのデータを作成しておく。Postgresql から登録しても良いが、練習のため`rails console`からデータ登録してみる。
@@ -227,3 +232,123 @@ erb の場合は以下のようにファイルを作成する。
 * [Haml が 5 分で分るチートシート](http://morizyun.github.io/ruby/library-template-engine-haml.html)
 
 ### 登録画面の作成
+
+「スレッドを  作成する」リンクからの遷移先画面を用意する。ルーティングは設定済みなのでコントローラーの用意と  ビューの用意をする。
+
+#### app/controllers/board/threads_controller.rb
+
+    ef create
+        @thread = BoardThread.new(thread_params)
+        @thread.save
+        redirect_to board_threads_path
+    end
+
+    def new
+        @thread = BoardThread.new
+    end
+
+    private
+
+        def thread_params
+            params.require(:board_thread).permit(:title, :user_id)
+        end
+
+ データ作成処理を行う`create`アクションとデータ入力画面の`new`アクションを編集する。
+
+`create`について、`thread = BoardThread.new(thread_params)`で入力画面からもらった内容でスレッドのモデルオブジェクトを作成する。`thread_params`はプライベートメソッドで、セキュリティのために`title`と`user_id`のみを受け付けるようにしている。下記参考の URL に詳しく解説されている記事があった。  
+次に、`@thread.save`でモデルオブジェクトをもとに DB に保存する。保存後は一覧画面に遷移する。
+
+`new`について、入力画面で入力した内容を格納しておくためのオブジェクトを用意する。あとはビュー側で入力データを格納すればよい。
+
+#### app/views/board/threads/new.html.haml
+
+    %h1 スレッドの作成
+    = form_for @thread do |f|
+      %div.input
+        = f.label :title, 'タイトル'
+        = f.text_field :title
+      = f.hidden_field :user_id, value: 1
+      %div.button
+        = f.submit '作成'
+
+フォームの作成は`form_for`メソッドを利用して実装する。このメソッドを利用すれば、様々なフォームを用意することができる。 今回は`f.text_field`を利用してテキストボックスを、`f.submit`を利用して送信ボタンを用意している。  
+`user_id`はまだ色々と準備ができていないので、とりあえず `1`固定で登録されるようにしている。今回利用したフォームはこれだけだが、利用できるフォームは色々のでいずれまた使う機会を設ける。下記参考によく使うフォームの説明があるので参照するとよい。
+
+以上で登録画面の作成は完了である。実際に入力画面よりデータ登録が行えるか動作確認を行なっておくとよい。
+
+#### 参考
+
+* [【Ruby on Rails】require と permit の使い方がよく分からない](http://techblog.kyamanak.com/entry/2017/08/29/012909)
+* [【永久保存版】Rails の form_for 使い方まとめ(select, url, checkbox, number etc….)](https://www.sejuku.net/blog/13163)
+
+### 詳細画面の作成
+
+ 一覧画面からスレッドタイトルのリンクをクリック  した時の遷移画面を作成する。
+
+#### Post モデルの作成
+
+`rails generate model` コマンドを使って投稿情報を保存するモデルを作成する。
+
+    $ bin/rails g model board_post user_id:integer body:text board_thread:references
+      invoke  active_record
+      create    db/migrate/20180104142519_create_board_posts.rb
+      create    app/models/board_post.rb
+
+    $ bin/rake db:migrate
+    == 20180104142519 CreateBoardPosts: migrating =================================
+    -- create_table(:board_posts)
+      -> 0.0147s
+    == 20180104142519 CreateBoardPosts: migrated (0.0147s) ========================
+
+Thread モデルを用意したように、Post モデルも用意する。
+`board_thread:references`で Thread の ID を外部キーとして設定しています。Migration ファイルをみてみると、
+
+    class CreateBoardPosts < ActiveRecord::Migration[5.1]
+      def change
+        create_table :board_posts do |t|
+          t.integer :user_id
+          t.text :body
+          t.references :board_thread, foreign_key: true
+
+          t.timestamps
+        end
+      end
+    end
+
+となっており、`foreign_key: true`が付与されている。 マイグレーション後に`schema.rb`に反映された内容をみると、
+
+    create_table "board_posts", force: :cascade do |t|
+        t.integer "user_id"
+        t.text "body"
+        t.bigint "board_thread_id"
+        t.datetime "created_at", null: false
+        t.datetime "updated_at", null: false
+        t.index ["board_thread_id"], name: "index_board_posts_on_board_thread_id"
+    end
+
+また、 モデルファイル `board_post.rb`は、
+
+    class BoardPost < ApplicationRecord
+      belongs_to :board_thread
+    end
+
+と、`belongs_to`で`board_thread`に従属関係ができているのがわかる。
+
+#### app/controllers/board/threads_controller.rb
+
+    def show
+        @thread = BoardThread.find(params[:id])
+        @posts = BoardPost.where(board_thread_id: params[:id]).order('created_at DESC')
+    end
+
+モデルの`find`メソッドを使用して、スレッドの ID からスレッド情報を取得する。さらに Post データはモデルの`where`メソッドを使用して、スレッド ID が一致する投稿データを全て取得する。また、`order`メソッドを利用して最新の投稿が画面トップに表示されるように並び替えている。
+
+#### app/views/board/threads/show.html.haml
+
+    %h1= @thread.title
+    - @posts.each do |post|
+      %p= "No.#{post.id} #{post.created_at.strftime('%m/%d/%Y(%a) %H:%M:%S')} ID:#{post.user_id}"
+      %p= post.body
+      %hr/
+
+ビュー側はコントローラーで取得した投稿データを`each`でループして１件毎に表示している。

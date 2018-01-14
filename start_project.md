@@ -34,11 +34,11 @@ Rails プロジェクトを作成する。
     $ rm -f Gemfile
     $ rm -f Gemfile.lock
     $ rm -rf .bundle
-    $ rm -rf vender
+    $ rm -rf vendor
 
 ## Git 管理の編集
 
-`.gitignore`の最下行に`vender/bundle`を追加する。
+`.gitignore`の最下行に`vendor/bundle`を追加する。
 
 ## プロジェクトの  初回起動
 
@@ -101,7 +101,7 @@ Postgresql から確認する。
 
     postgres=# \l
 
-## Slim の導入
+## Haml の導入
 
 erubis, haml, hamlit, faml, slim とテンプレートエンジンは色々あるが、ここでは [haml](https://github.com/haml/haml) を利用することにする。
 Gemfile に以下を追加。
